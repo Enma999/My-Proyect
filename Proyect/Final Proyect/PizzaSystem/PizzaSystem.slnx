@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="PizzaSystem.API/PizzaSystem.API.csproj" />
+  <Project Path="PizzaSystem.Blazor/PizzaSystem.Blazor.csproj" />
+  <Project Path="PizzaSystem/PizzaSystem.csproj" />
+</Solution>

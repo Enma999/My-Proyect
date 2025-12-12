@@ -1,0 +1,375 @@
+﻿@page "/ordenes"
+@using PizzaSystem.Models.Entities
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<h3>🧾 Gestión de Pedidos</h3>
+
+@if (orders == null)
+{
+    <div class="d-flex justify-content-center">
+        <div class="spinner-border text-danger" role="status"><span class="visually-hidden">Cargando...</span></div>
+    </div>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="ShowAddForm">Crear Pedido</button>
+
+    @if (showForm)
+    {
+        <div class="card p-3 mb-3 bg-light border-primary shadow-sm">
+            <h4 class="text-primary">@(orderModel.Id == 0 ? "Nuevo Pedido" : "Editar Pedido # " + orderModel.Id)</h4>
+            <EditForm Model="orderModel" OnValidSubmit="SaveOrder">
+
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Cliente:</label>
+                        <InputSelect @bind-Value="orderModel.CustomerId" class="form-select">
+                            <option value="">-- Cliente Anónimo / Mostrador --</option>
+                            @foreach (var customer in customersList)
+                            {
+                                <option value="@customer.Id">@customer.Name @customer.LastName</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Pizza:</label>
+                        <InputSelect @bind-Value="orderModel.PizzaId" @bind-Value:after="CalculateTotal" class="form-select">
+                            <option value="">-- Ninguna --</option>
+                            @foreach (var pizza in pizzasList)
+                            {
+                                <option value="@pizza.Id">@pizza.Name (@pizza.Price.ToString("C"))</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Combo:</label>
+                        <InputSelect @bind-Value="orderModel.ComboId" @bind-Value:after="CalculateTotal" class="form-select">
+                            <option value="">-- Ninguno --</option>
+                            @foreach (var combo in combosList)
+                            {
+                                <option value="@combo.Id">@combo.Name (@combo.Price.ToString("C"))</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Cantidad:</label>
+                        <InputNumber @bind-Value="orderModel.Quantity" @bind-Value:after="CalculateTotal" class="form-control" />
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold text-danger">Precio Total:</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <InputNumber @bind-Value="orderModel.Price" class="form-control fw-bold" readonly />
+                        </div>
+                    </div>
+                </div>
+
+                <h5 class="mt-4 mb-3 text-secondary">💳 Datos de Pago (Solo Demostración)</h5>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Número Tarjeta (16 dígitos):</label>
+                        <InputText @bind-Value="orderModel.CardNumber" class="form-control" maxlength="16" placeholder="XXXX XXXX XXXX XXXX" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Fecha Vencimiento (MM/YY):</label>
+                        <InputText @bind-Value="orderModel.CardExpiryDate" class="form-control" maxlength="5" placeholder="MM/YY" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">CVV:</label>
+                        <InputText @bind-Value="orderModel.CardCVV" class="form-control" maxlength="4" placeholder="***" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 form-check mb-3 ms-2">
+                        <InputCheckbox @bind-Value="orderModel.IsDelivery" class="form-check-input" />
+                        <label class="form-check-label">¿Es Delivery?</label>
+                    </div>
+                    <div class="col-md-4 form-check mb-3">
+                        <InputCheckbox @bind-Value="orderModel.IsPaid" class="form-check-input" />
+                        <label class="form-check-label">¿Está Pagado?</label>
+                    </div>
+                </div>
+
+                @if (orderModel.IsDelivery)
+                {
+                    <div class="mb-3">
+                        <label class="form-label">Dirección de Entrega:</label>
+                        <InputText @bind-Value="orderModel.DeliveryAddress" class="form-control" />
+                    </div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success">@(orderModel.Id == 0 ? "Crear Pedido" : "Guardar Cambios")</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelForm">Cancelar</button>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Cliente</th>
+                    <th>Artículo Pedido</th>
+                    <th>Total</th>
+                    <th>Pagado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in orders)
+                {
+                    <tr>
+                        <td>@o.Id</td>
+                        <td>@(o.Customer?.Name ?? "Anónimo")</td>
+                        <td>
+                            @if (o.Pizza != null)
+                            {
+                                <span class="badge bg-warning text-dark">🍕 @o.Pizza.Name</span>
+                            }
+                            @if (o.Combo != null)
+                            {
+                                <span class="badge bg-danger ms-1">🔥 @o.Combo.Name</span>
+                            }
+                            @if (o.Pizza == null && o.Combo == null)
+                            {
+                                <span>-</span>
+                            }
+                            <span class="badge bg-secondary ms-1">x @o.Quantity</span>
+                        </td>
+                        <td class="fw-bold">@o.Price.ToString("C")</td>
+                        <td>@(o.IsPaid ? "✅" : "❌")</td>
+                        <td class="d-flex gap-2">
+                            <button class="btn btn-info btn-sm text-white" @onclick="() => OpenDetailsModal(o)">Detalles</button>
+                            <button class="btn btn-warning btn-sm" @onclick="() => EditOrder(o)">Editar</button>
+                            <button class="btn btn-secondary btn-sm" @onclick="() => SendEmailReceipt(o)">
+                                Correo
+                            </button>
+                            <button class="btn btn-success btn-sm" @onclick="() => SendWhatsAppReceipt(o)">WhatsApp</button>
+                            <button class="btn btn-danger btn-sm" @onclick="() => DeleteOrder(o.Id)">Eliminar</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @* MODAL DE DETALLES (Mismo código de la respuesta anterior) *@
+    @if (selectedOrder != null)
+    {
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" style="background-color: rgba(0,0,0,0.5);" @onclick="CloseDetailsModal">
+            <div class="modal-dialog" role="document" @onclick:stopPropagation>
+                <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title">Detalles del Pedido #@selectedOrder.Id</h5>
+                        <button type="button" class="btn-close" @onclick="CloseDetailsModal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p><strong>Cliente:</strong> @(selectedOrder.Customer?.Name ?? "Anónimo")</p>
+                        <p><strong>Fecha:</strong> @selectedOrder.Date.ToString("dd/MM/yyyy HH:mm")</p>
+                        <hr />
+                        <p><strong>Artículo:</strong> @(selectedOrder.Pizza?.Name ?? selectedOrder.Combo?.Name)</p>
+                        <p><strong>Total Final:</strong> <span class="fw-bold text-danger">@selectedOrder.Price.ToString("C")</span></p>
+                        <p><strong>Pagado con:</strong> @(string.IsNullOrEmpty(selectedOrder.CardNumber) ? "Efectivo/Otro" : $"Tarjeta finalizada en {selectedOrder.CardNumber[^4..]} 🎉")</p>
+                        <hr />
+                        <p><strong>Tipo:</strong> @(selectedOrder.IsDelivery ? "Delivery" : "Local")</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseDetailsModal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<Order>? orders;
+    private Order orderModel = new Order();
+    private Order? selectedOrder;
+
+    private List<Customer> customersList = new();
+    private List<Pizza> pizzasList = new();
+    private List<Combo> combosList = new();
+
+    private bool showForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        orders = await Http.GetFromJsonAsync<List<Order>>("api/Orders");
+        customersList = await Http.GetFromJsonAsync<List<Customer>>("api/Customers") ?? new();
+        pizzasList = await Http.GetFromJsonAsync<List<Pizza>>("api/Pizzas") ?? new();
+        combosList = await Http.GetFromJsonAsync<List<Combo>>("api/Combos") ?? new();
+    }
+
+    private void OpenDetailsModal(Order order)
+    {
+        selectedOrder = order;
+        StateHasChanged();
+    }
+
+    private void CloseDetailsModal() => selectedOrder = null;
+
+    private void EditOrder(Order order)
+    {
+        // Clonar el objeto para edición
+        orderModel = new Order
+        {
+            Id = order.Id,
+            CustomerId = order.CustomerId,
+            PizzaId = order.PizzaId,
+            ComboId = order.ComboId,
+            Price = order.Price,
+            Quantity = order.Quantity,
+            IsDelivery = order.IsDelivery,
+            IsPaid = order.IsPaid,
+            DeliveryAddress = order.DeliveryAddress,
+            CardNumber = order.CardNumber,
+            CardExpiryDate = order.CardExpiryDate,
+            CardCVV = order.CardCVV
+        };
+        CalculateTotal();
+        showForm = true;
+    }
+
+    private void ShowAddForm()
+    {
+        orderModel = new Order
+        {
+            Date = DateTime.Now,
+            Quantity = 1,
+            Price = 0
+        };
+        showForm = true;
+    }
+
+    private void CancelForm() => showForm = false;
+
+    // --- NUEVO MÉTODO PARA ENVIAR CORREO ---
+    private async Task SendEmailReceipt(Order order)
+    {
+        if (order.Customer == null || string.IsNullOrEmpty(order.Customer.Email))
+        {
+            await JS.InvokeVoidAsync("alert", $"El cliente no tiene un correo electrónico registrado.");
+            return;
+        }
+
+        try
+        {
+            // Llama al endpoint del API que configuraremos abajo
+            var response = await Http.PostAsync($"api/Orders/SendReceiptEmail/{order.Id}", null);
+
+            if (response.IsSuccessStatusCode)
+            {
+                await JS.InvokeVoidAsync("alert", $"¡Recibo enviado a {order.Customer.Email} con éxito!");
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                await JS.InvokeVoidAsync("alert", $"Error al enviar el correo ({response.StatusCode}): El API no pudo procesar el envío. Revise la consola del servidor. Mensaje: {errorContent}");
+            }
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", $"Ocurrió un error de conexión: {ex.Message}");
+        }
+    }
+    // ------------------------------------
+
+    private async Task SendWhatsAppReceipt(Order order)
+    {
+        var client = order.Customer?.Name ?? "Cliente Anónimo";
+        var total = order.Price.ToString("C");
+        var item = order.Pizza?.Name ?? order.Combo?.Name ?? "Producto(s) Varios";
+        var phone = order.Customer?.Phone;
+
+        if (order.Customer == null)
+        {
+            await JS.InvokeVoidAsync("alert", $"Error: Este pedido es Anónimo. No se puede enviar por WhatsApp.");
+            return;
+        }
+
+        if (string.IsNullOrEmpty(phone))
+        {
+            await JS.InvokeVoidAsync("alert", $"No se encontró un número de teléfono para {client}. Por favor, agréguelo al registro del cliente.");
+            return;
+        }
+
+        var message = $"¡Hola {client}! 👋 Aquí está tu recibo de Pizzería Enmanuel:\n\n" +
+                      $"📝 Pedido #{order.Id}\n" +
+                      $"🍕 Artículo: {item} (x{order.Quantity})\n" +
+                      $"💰 Total: {total}\n" +
+                      $"✅ Pagado: {(order.IsPaid ? "Sí" : "No")}\n\n" +
+                      "¡Gracias por tu compra!";
+
+        var encodedMessage = System.Web.HttpUtility.UrlEncode(message);
+        var whatsappUrl = $"https://wa.me/{phone}?text={encodedMessage}";
+
+        await JS.InvokeVoidAsync("window.open", whatsappUrl, "_blank");
+    }
+
+    private void CalculateTotal()
+    {
+        decimal pizzaPrice = 0;
+        decimal comboPrice = 0;
+
+        if (orderModel.PizzaId.HasValue)
+        {
+            var selectedPizza = pizzasList.FirstOrDefault(p => p.Id == orderModel.PizzaId);
+            if (selectedPizza != null) pizzaPrice = selectedPizza.Price;
+        }
+
+        if (orderModel.ComboId.HasValue)
+        {
+            var selectedCombo = combosList.FirstOrDefault(c => c.Id == orderModel.ComboId);
+            if (selectedCombo != null) comboPrice = selectedCombo.Price;
+        }
+
+        orderModel.Price = (pizzaPrice + comboPrice) * orderModel.Quantity;
+    }
+
+    private async Task SaveOrder()
+    {
+        if (orderModel.Price <= 0) CalculateTotal();
+
+        HttpResponseMessage response;
+        if (orderModel.Id == 0)
+            response = await Http.PostAsJsonAsync("api/Orders", orderModel);
+        else
+            response = await Http.PutAsJsonAsync($"api/Orders/{orderModel.Id}", orderModel);
+
+        if (response.IsSuccessStatusCode)
+        {
+            showForm = false;
+            await LoadData();
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("alert", "Error al guardar el pedido. Revise los datos de la tarjeta o el precio.");
+        }
+    }
+
+    private async Task DeleteOrder(int id)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "¿Eliminar?"))
+        {
+            await Http.DeleteAsync($"api/Orders/{id}");
+            await LoadData();
+        }
+    }
+}

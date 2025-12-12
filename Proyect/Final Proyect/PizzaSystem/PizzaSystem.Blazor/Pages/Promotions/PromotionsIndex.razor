@@ -1,0 +1,168 @@
+﻿@page "/promociones"
+@using PizzaSystem.Models.Entities
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<h3>🏷️ Gestión de Promociones</h3>
+
+@if (promotions == null)
+{
+    <div class="d-flex justify-content-center">
+        <div class="spinner-border text-danger" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+    </div>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="ShowAddForm">
+        <span class="bi bi-plus-circle"></span> Nueva Promoción
+    </button>
+
+    @if (showForm)
+    {
+        <div class="card p-4 mb-4 shadow-sm border-danger">
+            <h4 class="text-danger">@(promotionModel.Id == 0 ? "Crear Promoción" : "Editar Promoción")</h4>
+            <EditForm Model="promotionModel" OnValidSubmit="SavePromotion">
+                <DataAnnotationsValidator />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label>Nombre de la Promoción:</label>
+                        <InputText @bind-Value="promotionModel.Name" class="form-control" placeholder="Ej. Martes loco" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label>Código Cupón:</label>
+                        <InputText @bind-Value="promotionModel.Code" class="form-control" placeholder="PROMO2025" />
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label>Descuento (%):</label>
+                        <InputNumber @bind-Value="promotionModel.DiscountPercent" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label>Fecha Inicio:</label>
+                        <InputDate @bind-Value="promotionModel.StartDate" class="form-control" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label>Fecha Fin:</label>
+                        <InputDate @bind-Value="promotionModel.EndDate" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="mt-2">
+                    <button type="submit" class="btn btn-success">Guardar</button>
+                    <button type="button" class="btn btn-secondary ms-2" @onclick="CancelForm">Cancelar</button>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Nombre</th>
+                    <th>Código</th>
+                    <th>Descuento</th>
+                    <th>Vigencia</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var promo in promotions)
+                {
+                    <tr>
+                        <td class="fw-bold">@promo.Name</td>
+                        <td><span class="badge bg-info text-dark">@promo.Code</span></td>
+                        <td>@promo.DiscountPercent%</td>
+                        <td>
+                            <small class="text-muted">
+                                @promo.StartDate.ToShortDateString() - @promo.EndDate.ToShortDateString()
+                            </small>
+                        </td>
+                        <td>
+                            @if (promo.IsValid())
+                            {
+                                <span class="badge bg-success">Activa</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Vencida/Inactiva</span>
+                            }
+                        </td>
+                        <td>
+                            <button class="btn btn-warning btn-sm me-1" @onclick="() => EditPromotion(promo)">
+                                ✏️
+                            </button>
+                            <button class="btn btn-danger btn-sm" @onclick="() => DeletePromotion(promo.Id)">
+                                🗑️
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<Promotion>? promotions;
+    private Promotion promotionModel = new Promotion();
+    private bool showForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        promotions = await Http.GetFromJsonAsync<List<Promotion>>("api/Promotions");
+    }
+
+    private void ShowAddForm()
+    {
+        promotionModel = new Promotion
+        {
+            StartDate = DateTime.Today,
+            EndDate = DateTime.Today.AddDays(7)
+        };
+        showForm = true;
+    }
+
+    private void EditPromotion(Promotion promo)
+    {
+        promotionModel = promo;
+        showForm = true;
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        promotionModel = new Promotion();
+    }
+
+    private async Task SavePromotion()
+    {
+        if (promotionModel.Id == 0)
+            await Http.PostAsJsonAsync("api/Promotions", promotionModel);
+        else
+            await Http.PutAsJsonAsync($"api/Promotions/{promotionModel.Id}", promotionModel);
+
+        showForm = false;
+        await LoadData();
+    }
+
+    private async Task DeletePromotion(int id)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "¿Estás seguro de eliminar esta promoción?"))
+        {
+            await Http.DeleteAsync($"api/Promotions/{id}");
+            await LoadData();
+        }
+    }
+}

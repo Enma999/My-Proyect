@@ -1,0 +1,151 @@
+﻿@page "/rutas"
+@using PizzaSystem.Models.Entities
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<h3>🛵 Gestión de Rutas y Conductores</h3>
+
+@if (routes == null)
+{
+    <div class="d-flex justify-content-center">
+        <div class="spinner-border text-warning" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+    </div>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="ShowAddForm">
+        <span class="bi bi-map-fill"></span> Nueva Ruta
+    </button>
+
+    @if (showForm)
+    {
+        <div class="card p-3 mb-3 bg-light shadow-sm">
+            <h4 class="text-primary">@(routeModel.Id == 0 ? "Crear Ruta" : "Editar Ruta")</h4>
+            <EditForm Model="routeModel" OnValidSubmit="SaveRoute">
+                <DataAnnotationsValidator />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label>Nombre de la Ruta / Zona:</label>
+                        <InputText @bind-Value="routeModel.Name" class="form-control" placeholder="Ej. Zona Norte - Centro" />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label>Nombre del Conductor:</label>
+                        <InputText @bind-Value="routeModel.DriverName" class="form-control" placeholder="Ej. Juan Pérez" />
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success">Guardar Ruta</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelForm">Cancelar</button>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>ID</th>
+                    <th>Zona / Ruta</th>
+                    <th>Conductor Asignado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var route in routes)
+                {
+                    <tr>
+                        <td>@route.Id</td>
+                        <td class="fw-bold">@route.Name</td>
+                        <td>
+                            <span class="badge bg-warning text-dark">
+                                <i class="bi bi-person-badge"></i> @route.DriverName
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => EditRoute(route)">
+                                Editar
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteRoute(route.Id)">
+                                Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<Route>? routes;
+    private Route routeModel = new Route();
+    private bool showForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        routes = await Http.GetFromJsonAsync<List<Route>>("api/Routes");
+    }
+
+    private void ShowAddForm()
+    {
+        routeModel = new Route();
+        showForm = true;
+    }
+
+    private void EditRoute(Route route)
+    {
+        routeModel = route;
+        showForm = true;
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        routeModel = new Route();
+    }
+
+    private async Task SaveRoute()
+    {
+        HttpResponseMessage response;
+
+        // Si el Id es 0, es un nuevo registro (POST)
+        if (routeModel.Id == 0)
+            response = await Http.PostAsJsonAsync("api/Routes", routeModel);
+        // Si el Id es diferente de 0, es una edición (PUT)
+        else
+            response = await Http.PutAsJsonAsync($"api/Routes/{routeModel.Id}", routeModel);
+
+        if (response.IsSuccessStatusCode)
+        {
+            // Éxito
+            showForm = false;
+            await LoadData();
+            await JS.InvokeVoidAsync("alert", "Ruta guardada exitosamente.");
+        }
+        else
+        {
+            // Fracaso: Muestra el error
+            var errorContent = await response.Content.ReadAsStringAsync();
+            await JS.InvokeVoidAsync("alert", $"Error al guardar la ruta: {response.StatusCode} - {errorContent}");
+        }
+    }
+
+    private async Task DeleteRoute(int id)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "¿Eliminar esta ruta?"))
+        {
+            await Http.DeleteAsync($"api/Routes/{id}");
+            await LoadData();
+        }
+    }
+}

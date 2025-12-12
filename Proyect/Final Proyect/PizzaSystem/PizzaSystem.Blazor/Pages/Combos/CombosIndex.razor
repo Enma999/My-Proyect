@@ -1,0 +1,68 @@
+﻿@page "/combos"
+@using PizzaSystem.Models.Entities
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<h3>🔥 Combos Especiales</h3>
+
+@if (combos == null)
+{
+    <p>Cargando combos...</p>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="ShowAddForm">Nuevo Combo</button>
+
+    @if (showForm)
+    {
+        <div class="card p-3 mb-3 bg-light">
+            <EditForm Model="comboModel" OnValidSubmit="SaveCombo">
+                <DataAnnotationsValidator />
+                <div class="mb-2"><label>Nombre:</label><InputText @bind-Value="comboModel.Name" class="form-control" /></div>
+                <div class="mb-2"><label>Descripción:</label><InputText @bind-Value="comboModel.Description" class="form-control" /></div>
+                <div class="mb-2"><label>Precio:</label><InputNumber @bind-Value="comboModel.Price" class="form-control" /></div>
+
+                <div class="mb-2"><label>Imagen (URL o nombre):</label><InputText @bind-Value="comboModel.ImageUrl" class="form-control" placeholder="images/banner.jpg" /></div>
+
+                <button type="submit" class="btn btn-success">Guardar</button>
+                <button type="button" class="btn btn-secondary" @onclick="CancelForm">Cancelar</button>
+            </EditForm>
+        </div>
+    }
+
+    <div class="row">
+        @foreach (var c in combos)
+        {
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <img src="@(string.IsNullOrEmpty(c.ImageUrl) ? "images/banner.jpg" : c.ImageUrl)" class="card-img-top" style="height:150px; object-fit:cover;">
+                    <div class="card-body">
+                        <h5>@c.Name</h5>
+                        <p>@c.Description</p>
+                        <strong class="text-danger">@c.Price.ToString("C")</strong>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    List<Combo>? combos;
+    Combo comboModel = new Combo();
+    bool showForm = false;
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+    async Task LoadData() => combos = await Http.GetFromJsonAsync<List<Combo>>("api/Combos");
+
+    void ShowAddForm() { comboModel = new Combo(); showForm = true; }
+    void CancelForm() { showForm = false; }
+
+    async Task SaveCombo()
+    {
+        if (comboModel.Id == 0) await Http.PostAsJsonAsync("api/Combos", comboModel);
+        else await Http.PutAsJsonAsync($"api/Combos/{comboModel.Id}", comboModel);
+        showForm = false;
+        await LoadData();
+    }
+}

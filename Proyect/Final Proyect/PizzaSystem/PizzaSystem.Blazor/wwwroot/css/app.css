@@ -1,0 +1,62 @@
+/* Paleta de colores de Pizzería */
+:root {
+    --color-rojo-pizza: #CE2029; /* Rojo de salsa de tomate o logo */
+    --color-naranja-quemado: #FD8E03; /* Naranja/dorado del queso horneado */
+    --color-crema-masa: #FFF8E1; /* Color de masa o fondo claro */
+    --color-texto-oscuro: #333333;
+    --color-sombra: rgba(0, 0, 0, 0.1);
+}
+
+/* 1. Fondo principal */
+#app {
+    background-color: var(--color-crema-masa);
+    color: var(--color-texto-oscuro);
+}
+
+/* 2. Barra de Navegación (NavMenu) */
+.sidebar {
+    background-image: linear-gradient(180deg, var(--color-rojo-pizza) 0%, var(--color-naranja-quemado) 100%);
+}
+
+    .sidebar .nav-link {
+        color: var(--color-crema-masa);
+        font-weight: bold;
+    }
+
+        /* Efecto hover/activo */
+        .sidebar .nav-link.active {
+            background-color: var(--color-naranja-quemado);
+            color: white;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+/* 3. Encabezados de Contenido (MainLayout) */
+.top-row {
+    background-color: var(--color-naranja-quemado);
+    color: white;
+    border-bottom: 2px solid var(--color-rojo-pizza);
+}
+
+/* Títulos de las páginas */
+h3, h4 {
+    color: var(--color-rojo-pizza);
+    border-bottom: 2px solid var(--color-naranja-quemado);
+    padding-bottom: 5px;
+}
+
+/* 4. Botones */
+.btn-primary {
+    background-color: var(--color-rojo-pizza);
+    border-color: var(--color-rojo-pizza);
+    transition: background-color 0.3s;
+}
+
+    .btn-primary:hover {
+        background-color: #A31920; /* Rojo más oscuro */
+        border-color: #A31920;
+    }
+
+.btn-success {
+    background-color: #4CAF50; /* Verde, para un buen contraste (como albahaca) */
+    border-color: #4CAF50;
+}

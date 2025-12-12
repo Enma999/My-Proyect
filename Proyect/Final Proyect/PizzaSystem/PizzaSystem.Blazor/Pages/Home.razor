@@ -1,0 +1,93 @@
+﻿@page "/"
+
+<PageTitle>Inicio - Pizzería Enmanuel</PageTitle>
+
+<div class="hero-section text-center text-white d-flex align-items-center justify-content-center">
+    <div class="content-box p-5 rounded">
+        <h1 class="display-3 fw-bold">🍕 Pizzería Enmanuel</h1>
+        <p class="lead fs-4">El auténtico sabor italiano, directo a tu mesa.</p>
+        <div class="mt-4">
+            <a href="combos" class="btn btn-warning btn-lg me-2 fw-bold">Ver Combos 🔥</a>
+            <a href="ordenes" class="btn btn-light btn-lg fw-bold">Ordenar Ahora 🛵</a>
+        </div>
+    </div>
+</div>
+
+<div class="container mt-5 mb-5">
+    <div class="row text-center">
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="card-body">
+                    <div class="display-4 text-danger mb-3">🍅</div>
+                    <h3 class="h5">Ingredientes Frescos</h3>
+                    <p class="text-muted">Seleccionamos los mejores vegetales y carnes del mercado cada mañana.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="card-body">
+                    <div class="display-4 text-warning mb-3">🧀</div>
+                    <h3 class="h5">Queso Premium</h3>
+                    <p class="text-muted">Nuestra mezcla secreta de quesos te hará querer repetir.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100 border-0 shadow-sm p-3">
+                <div class="card-body">
+                    <div class="display-4 text-danger mb-3">🚀</div>
+                    <h3 class="h5">Entrega Rápida</h3>
+                    <p class="text-muted">Llegamos calientes y a tiempo. ¡Garantizado!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container-fluid bg-light py-5">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h2 class="fw-bold text-danger">¡Martes de 2x1!</h2>
+                <p class="fs-5">No te pierdas nuestras ofertas especiales en pizzas familiares. Perfectas para compartir con amigos y familia.</p>
+                <a href="promociones" class="btn btn-danger">Ver Promociones</a>
+            </div>
+            <div class="col-md-6 text-center">
+                <img src="images/promo.jpg"
+                     class="img-fluid rounded shadow-lg" alt="Pizza deliciosa en oferta">
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Estilos específicos */
+    .hero-section {
+        /* CAMBIO AQUÍ: Usamos la imagen local banner.jpg */
+        background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('images/banner.jpg');
+        background-size: cover;
+        background-position: center;
+        height: 80vh;
+        border-bottom: 5px solid #CE2029;
+    }
+
+    .content-box {
+        background-color: rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(5px);
+    }
+
+    .text-danger {
+        color: #CE2029 !important;
+    }
+
+    .btn-warning {
+        background-color: #FD8E03;
+        border-color: #FD8E03;
+        color: white;
+    }
+
+        .btn-warning:hover {
+            background-color: #e57f02;
+        }
+</style>

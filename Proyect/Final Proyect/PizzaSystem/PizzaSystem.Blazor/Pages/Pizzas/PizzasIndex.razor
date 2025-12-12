@@ -1,0 +1,200 @@
+﻿@page "/pizzas"
+@inject HttpClient Http
+@inject IJSRuntime JS // Necesario para las llamadas a alert y confirm
+@using System.Net.Http.Json
+@using PizzaSystem.Models.Entities
+
+<h3>🍕 Menú de Pizzas</h3>
+
+@if (pizzas == null)
+{
+    <p>Cargando menú...</p>
+}
+else
+{
+    <button class="btn btn-primary mb-3" @onclick="ShowAddForm">Nueva Pizza</button>
+
+    @if (showForm)
+    {
+        <div class="card p-3 mb-4 bg-light shadow-sm">
+            <h4 class="text-primary">@(pizzaModel.Id == 0 ? "Crear Pizza" : "Editar Pizza")</h4>
+            <EditForm Model="pizzaModel" OnValidSubmit="SavePizza">
+                <DataAnnotationsValidator />
+                <ValidationSummary /> @* Muestra un resumen de errores de validación *@
+
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <label>Nombre:</label>
+                        <InputText @bind-Value="pizzaModel.Name" class="form-control" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Categoría:</label>
+                        <InputText @bind-Value="pizzaModel.Category" class="form-control" placeholder="Ej. Clásica" />
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label>Descripción:</label>
+                    <InputTextArea @bind-Value="pizzaModel.Description" class="form-control" />
+                </div>
+
+                <div class="mb-2">
+                    <label>Ingredientes (Lista):</label>
+                    <InputText @bind-Value="pizzaModel.Ingredients" class="form-control" placeholder="Separar por comas (ej. Tomate, Queso)" />
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4 mb-2">
+                        <label>Precio:</label>
+                        <InputNumber @bind-Value="pizzaModel.Price" class="form-control" />
+                    </div>
+
+                    <div class="col-md-8 mb-2">
+                        <label>Imagen (URL o nombre archivo):</label>
+                        <InputText @bind-Value="pizzaModel.ImageUrl" class="form-control" placeholder="images/banner.jpg" />
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-success">Guardar Pizza</button>
+                    <button type="button" class="btn btn-secondary ms-2" @onclick="CancelForm">Cancelar</button>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div class="row">
+        @foreach (var pizza in pizzas)
+        {
+            <div class="col-md-4 mb-4">
+                <div class="card h-100">
+                    <img src="@(string.IsNullOrEmpty(pizza.ImageUrl) ? "images/banner.jpg" : pizza.ImageUrl)"
+                         class="card-img-top" style="height: 200px; object-fit: cover;">
+                    <div class="card-body">
+                        <h5 class="fw-bold">@pizza.Name</h5>
+                        <p class="text-muted">@pizza.Category</p>
+                        <p>@pizza.Description</p>
+                        <h4 class="text-danger">@pizza.Price.ToString("C")</h4>
+                    </div>
+                    <div class="card-footer bg-white border-top-0 d-flex justify-content-end">
+                        <button class="btn btn-warning btn-sm me-2" @onclick="() => EditPizza(pizza)">Editar</button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => DeletePizza(pizza.Id)">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Pizza>? pizzas;
+    private Pizza pizzaModel = new Pizza();
+    private bool showForm = false;
+
+    // --- Ciclo de vida y Carga de Datos (READ) ---
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPizzas();
+    }
+
+    private async Task LoadPizzas()
+    {
+        // GET: api/Pizzas
+        try
+        {
+            pizzas = await Http.GetFromJsonAsync<List<Pizza>>("api/Pizzas");
+        }
+        catch (Exception)
+        {
+            // Manejo básico de errores de carga
+            pizzas = new List<Pizza>();
+            await JS.InvokeVoidAsync("alert", "Error al conectar con la API para cargar las pizzas.");
+        }
+    }
+
+    // --- Manejo del Formulario ---
+    private void ShowAddForm()
+    {
+        // Reiniciar el modelo. El precio inicial (> 0.01) ayuda a pasar la validación de tu controlador.
+        pizzaModel = new Pizza { Price = 0.01M, PriceTotal = 0.01M };
+        showForm = true;
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        pizzaModel = new Pizza(); // Limpiar el modelo
+    }
+
+    private void EditPizza(Pizza p)
+    {
+        // Clonar el objeto para editar
+        pizzaModel = new Pizza
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Category = p.Category,
+            Description = p.Description,
+            Price = p.Price,
+            PriceTotal = p.PriceTotal,
+            ImageUrl = p.ImageUrl,
+            Ingredients = p.Ingredients
+        };
+        showForm = true;
+    }
+
+    // --- Guardar (CREATE/UPDATE) ---
+    private async Task SavePizza()
+    {
+        HttpResponseMessage response;
+
+        // El modelo requiere PriceTotal, lo igualamos al precio
+        pizzaModel.PriceTotal = pizzaModel.Price;
+
+        if (pizzaModel.Id == 0)
+        {
+            // CREATE: POST api/Pizzas
+            response = await Http.PostAsJsonAsync("api/Pizzas", pizzaModel);
+        }
+        else
+        {
+            // UPDATE: PUT api/Pizzas/{id}
+            response = await Http.PutAsJsonAsync($"api/Pizzas/{pizzaModel.Id}", pizzaModel);
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            showForm = false;
+            pizzaModel = new Pizza();
+            await LoadPizzas(); // Recargar la lista
+            await JS.InvokeVoidAsync("alert", "¡Pizza guardada con éxito!");
+        }
+        else
+        {
+            // Manejo de errores de validación del lado del servidor (ej. precio negativo)
+            var errorContent = await response.Content.ReadAsStringAsync();
+            var message = $"Error al guardar (Código: {(int)response.StatusCode}). Detalle: {errorContent}";
+            await JS.InvokeVoidAsync("alert", message);
+        }
+    }
+
+    // --- Eliminar (DELETE) ---
+    private async Task DeletePizza(int id)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"¿Está seguro de que desea eliminar la pizza con ID {id}?"))
+        {
+            // DELETE: api/Pizzas/{id}
+            var response = await Http.DeleteAsync($"api/Pizzas/{id}");
+
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadPizzas(); // Recargar la lista
+                await JS.InvokeVoidAsync("alert", "Pizza eliminada con éxito.");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", $"Error al eliminar. Código: {(int)response.StatusCode}");
+            }
+        }
+    }
+}
